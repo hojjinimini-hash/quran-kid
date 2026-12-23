@@ -1,0 +1,133 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quran Kids – Audiotest</title>
+<style>
+body {
+  font-family: system-ui;
+  background: #e9f4ed;
+  color: #234c40;
+  text-align: center;
+  padding: 25px;
+}
+button {
+  background: #286d59;
+  color: white;
+  border: 0;
+  padding: 16px;
+  border-radius: 14px;
+  margin: 8px;
+  font-size: 18px;
+}
+#verse {
+  font-size: 40px;
+  margin: 30px 0;
+}
+</style>
+</head>
+<body>
+
+<h1>🌙 Quran Kids</h1>
+<p>Al-Fajr · Warsh</p>
+<p>Yassin Al-Jazairi</p>
+
+<div id="verse">وَالْفَجْرِ</div>
+
+<button onclick="playAyah(0)">▶ Ayah 1</button>
+<button onclick="playAyah(1)">▶ Ayah 2</button>
+<button onclick="playAyah(2)">▶ Ayah 3</button>
+
+<p>
+<label>
+<input type="checkbox" id="repeat">
+Automatisch wiederholen
+</label>
+</p>
+
+<button onclick="stopAudio()">⏹ Stopp</button>
+
+<p id="status"></p>
+
+<script>
+const source =
+"https://cdn.mp3quran.net/audio/yassen-jazairi/r1/089.mp3";
+
+const verses = [
+  ["وَالْفَجْرِ", 4.681, 5.624],
+  ["وَلَيَالٍ عَشْرٍ", 5.624, 7.264],
+  ["وَالشَّفْعِ وَالْوَتْرِ", 7.264, 9.770]
+];
+
+const player = new Audio();
+let selected = 0;
+let active = false;
+let frame = 0;
+
+function playAyah(i) {
+  stopAudio();
+  selected = i;
+  const [text, start, end] = verses[i];
+
+  document.getElementById("verse").textContent = text;
+  document.getElementById("status").textContent =
+    "Ayah " + (i + 1);
+
+  active = true;
+  player.src = source + "#t=" + start + "," + end;
+
+  player.play().then(() => {
+    cancelAnimationFrame(frame);
+    monitor();
+  }).catch(() => {
+    active = false;
+    document.getElementById("status").textContent =
+      "Audio konnte nicht geladen werden.";
+  });
+}
+
+function monitor() {
+  if (!active) return;
+
+  if (player.currentTime >= verses[selected][2]) {
+    finish();
+    return;
+  }
+
+  frame = requestAnimationFrame(monitor);
+}
+
+function finish() {
+  if (!active) return;
+  active = false;
+  player.pause();
+  cancelAnimationFrame(frame);
+
+  if (document.getElementById("repeat").checked) {
+    playAyah(selected);
+  }
+}
+
+player.addEventListener("timeupdate", () => {
+  if (active && player.currentTime >= verses[selected][2]) {
+    finish();
+  }
+});
+
+player.addEventListener("pause", () => {
+  if (active && player.currentTime >= verses[selected][2] - 0.05) {
+    finish();
+  }
+});
+
+function stopAudio() {
+  active = false;
+  player.pause();
+  cancelAnimationFrame(frame);
+}
+
+</script>
+</body>
+</html>
