@@ -1,0 +1,173 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#183c38">
+<title>Quran Kids – Little Treasures</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f1e8;color:#183c38;font-family:system-ui,sans-serif;text-align:center}
+main{max-width:650px;margin:auto;padding:24px 16px}
+h1{font-size:30px;margin:10px 0}
+h2{font-size:24px}
+button,input,select{font:inherit}
+button{border:0;border-radius:18px;padding:15px;cursor:pointer;font-weight:bold;background:#e1ebe4;color:#183c38;touch-action:manipulation}
+.primary{background:#286d59;color:white;width:100%;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:20px 0}
+.tile{background:white;border:2px solid #dce5da;min-height:120px;box-shadow:0 4px 0 #dce5da}
+.emoji{display:block;font-size:48px;margin:8px}
+.panel{background:white;border-radius:24px;padding:20px;margin:16px 0}
+input,select{width:100%;padding:12px;border:1px solid #cbd6ce;border-radius:12px;margin:6px 0 15px;background:white;color:#183c38}
+label{display:block;text-align:left;font-weight:bold}
+.track{height:12px;background:#ffffff33;border-radius:20px;overflow:hidden}
+.fill{height:100%;background:#ffdf80;transition:width .4s}
+.game{color:white;border-radius:28px;padding:18px;position:relative;overflow:hidden}
+.reward{font-size:105px;padding:22px 0}
+.doors{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:15px 0}
+.door{font-size:38px;min-height:95px;background:#ffffff25;color:white;border:2px solid #ffffff66}
+.small{font-size:13px;opacity:.8}
+.back{background:transparent;color:inherit}
+.particle{position:absolute;pointer-events:none;top:-30px;font-size:25px;animation:fall 2s linear forwards}
+@keyframes fall{to{transform:translateY(850px) rotate(360deg)}}
+@keyframes pop{0%{transform:scale(.2)}65%{transform:scale(1.3)}100%{transform:scale(1)}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const app=document.getElementById('app');
+const worlds=[
+{name:'Weltraum',icon:'🚀',closed:'🌑',bg:'#19234f',gifts:['🪐','👽','🌍','🛸','🌕','☄️','🌌','🤖']},
+{name:'Dino-Insel',icon:'🦖',closed:'🥚',bg:'#245c43',gifts:['🦕','🦖','🐊','🐢','🐲','🦎']},
+{name:'Schmetterlingsgarten',icon:'🦋',closed:'🌱',bg:'#79528e',gifts:['🦋','🌷','🌈','🌺','🦚','🌸','🦢']},
+{name:'Schatzinsel',icon:'💎',closed:'🎁',bg:'#60458c',gifts:['💎','👑','🐚','🦄','💍','🏰','🐬','🧸']},
+{name:'Geheimtüren',icon:'🚪',closed:'🚪',bg:'#28576b',gifts:['🦍','🐸','🦈','🤖','🐙','🦁','👽','🐉']},
+{name:'Unterwasserwelt',icon:'🐠',closed:'🫧',bg:'#176a88',gifts:['🐬','🐙','🐡','🦀','🐳','🐠','🦑']}
+];
+let profiles=[];
+try{profiles=JSON.parse(localStorage.getItem('quranProfiles')||'[]')}catch(e){}
+let selected=0,world=0,ayah=1,count=0,opened=[],collection=[],audio;
+function save(){try{localStorage.setItem('quranProfiles',JSON.stringify(profiles))}catch(e){}}
+function safe(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function sound(win){
+try{
+audio=audio||new(window.AudioContext||window.webkitAudioContext)();
+audio.resume();
+(win?[523,659,784,1047,1319]:[660,880]).forEach((f,i)=>{
+let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.12;
+o.frequency.value=f;
+g.gain.setValueAtTime(.0001,t);
+g.gain.exponentialRampToValueAtTime(.13,t+.02);
+g.gain.exponentialRampToValueAtTime(.0001,t+.3);
+o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.31);
+});
+}catch(e){}
+}
+function home(){
+app.innerHTML=`<div style="font-size:65px">🌙</div>
+<h1>Quran Kids</h1>
+<p style="letter-spacing:3px">LITTLE TREASURES</p>
+<p>Kleine Schritte, große Schätze.</p>
+<h2>Wer lernt heute?</h2>
+<div class="grid">${profiles.map((p,i)=>`<button class="tile" onclick="choose(${i})"><span class="emoji">${p.icon}</span>${safe(p.name)}<br><small>🏆 ${p.total||0} Ayat</small></button>`).join('')}</div>
+<button class="primary" onclick="add()">＋ Kinderprofil erstellen</button>`;
+}
+function add(){
+app.innerHTML=`<h2>Dein eigenes Profil</h2>
+<div class="panel"><label>Dein Name</label><input id="name" maxlength="30" placeholder="Name">
+<label>Dein Symbol</label><select id="avatar"><option>🦋</option><option>🦖</option><option>🚀</option><option>🐱</option><option>🌸</option><option>🦁</option></select>
+<button class="primary" onclick="create()">Profil erstellen</button></div>
+<button onclick="home()">Zurück</button>`;
+}
+function create(){
+let n=document.getElementById('name').value.trim();
+if(!n)return;
+profiles.push({name:n,icon:document.getElementById('avatar').value,total:0,sura:'Al-Fajr',start:22,end:23,reps:3});
+save();home();
+}
+function choose(i){selected=i;menu()}
+function menu(){
+let p=profiles[selected];
+app.innerHTML=`<button class="back" onclick="home()">‹ Profile</button>
+<h2>Salam, ${safe(p.name)}! ${p.icon}</h2>
+<p>Wähle dein Abenteuer!</p>
+<div class="grid">${worlds.map((w,i)=>`<button class="tile" onclick="settings(${i})"><span class="emoji">${w.icon}</span>${w.name}</button>`).join('')}</div>`;
+}
+function settings(i){
+world=i;
+let p=profiles[selected];
+app.innerHTML=`<button class="back" onclick="menu()">‹ Spielwelten</button>
+<h2>${worlds[i].icon} ${worlds[i].name}</h2>
+<div class="panel">
+<label>Name der Sura</label><input id="sura" value="${safe(p.sura)}">
+<label>Von Ayah</label><input id="start" type="number" min="1" max="286" value="${p.start}">
+<label>Bis Ayah</label><input id="end" type="number" min="1" max="286" value="${p.end}">
+<label>Wiederholungen pro Ayah</label><select id="reps">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<option ${n===p.reps?'selected':''}>${n}</option>`).join('')}</select>
+<button class="primary" onclick="start()">Bismillah – Los geht's!</button>
+</div>`;
+}
+function start(){
+let p=profiles[selected];
+p.sura=document.getElementById('sura').value.trim()||'Quran';
+p.start=Math.min(286,Math.max(1,Math.floor(+document.getElementById('start').value)||1));
+p.end=Math.min(286,Math.max(p.start,Math.floor(+document.getElementById('end').value)||p.start));
+p.reps=+document.getElementById('reps').value;
+ayah=p.start;count=0;opened=[];collection=[];save();game();
+}
+function game(){
+let p=profiles[selected],w=worlds[world];
+let done=ayah>p.end,ready=count===p.reps;
+let total=p.end-p.start+1;
+let finished=Math.min(total,ayah-p.start+(ready?1:0));
+app.innerHTML=`<div class="game" id="game" style="background:${w.bg}">
+<button class="back" onclick="menu()">‹ Spielwelten</button>
+<h2>${w.icon} ${w.name}</h2>
+<p>${safe(p.sura)}</p>
+<div class="track"><div class="fill" style="width:${finished/total*100}%"></div></div>
+<p>${finished} von ${total} Ayat</p>
+<h2>${done?'Allahumma barik!':'Ayah '+ayah}</h2>
+<div class="reward" id="reward">${done?'🏆':ready?collection[collection.length-1]:w.closed}</div>
+<h3 id="message">${done?'Du hast es geschafft, '+safe(p.name)+'!':ready?'Dein Schatz ist da!':'Aufsagen und Überraschung öffnen!'}</h3>
+${done?'<button class="primary" onclick="menu()">Neues Abenteuer</button>':`
+<div class="doors">${Array.from({length:p.reps},(_,i)=>`<button class="door" ${opened.includes(i)||ready?'disabled':''} onclick="reveal(${i})">${opened.includes(i)?'⭐':w.closed}</button>`).join('')}</div>
+<p>${count} von ${p.reps} Wiederholungen</p>
+${ready?'<button class="primary" onclick="next()">Weiter ➜</button>':''}`}
+<div style="font-size:29px;line-height:1.7;margin-top:20px">${collection.join(' ')}</div>
+</div>`;
+}
+function reveal(i){
+let p=profiles[selected],w=worlds[world];
+if(opened.includes(i)||count>=p.reps)return;
+opened.push(i);count++;
+let gift=w.gifts[Math.floor(Math.random()*w.gifts.length)];
+if(count===p.reps){
+collection.push(gift);p.total=(p.total||0)+1;save();
+}
+sound(count===p.reps);game();
+let r=document.getElementById('reward');
+r.textContent=gift;r.style.animation='pop .6s';
+document.getElementById('message').textContent=count===p.reps?'Juhuuu! Dein Schatz!':'MashaAllah! Weiter so!';
+sparkle(12);
+}
+function next(){
+ayah++;count=0;opened=[];game();
+if(ayah>profiles[selected].end){sound(true);sparkle(60)}
+}
+function sparkle(n){
+let g=document.getElementById('game');
+for(let i=0;i<n;i++){
+let s=document.createElement('span');
+s.className='particle';
+s.textContent=['✨','⭐','🎉','💎'][i%4];
+s.style.left=Math.random()*100+'%';
+s.style.animationDelay=Math.random()*.6+'s';
+g.appendChild(s);setTimeout(()=>s.remove(),2800);
+}
+}
+home();
+</script>
+</body>
+</html>
